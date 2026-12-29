@@ -5496,31 +5496,57 @@
 <!-- Banners según el tema: oscuro = nombre normal, claro = con "W" al inicio -->
 <script>
   (function () {
-    function syncBanners() {
-      const isLight = !document.body.classList.contains('dark');
+    const DURACION = 350; // milisegundos; súbelo para una transición más lenta
 
-      document.querySelectorAll('.card-banner img').forEach(img => {
-        // Guarda la ruta original (la del modo oscuro)
-        if (!img.dataset.darkSrc) img.dataset.darkSrc = img.getAttribute('src');
-        const darkSrc = img.dataset.darkSrc;
+    // Cambia la imagen dejando encima una copia de la anterior que se desvanece
+    function fadeTo(img, src) {
+      if (img.getAttribute('src') === src) return;
+      const box = img.parentElement;
+      box.querySelectorAll('.banner-ghost').forEach(g => g.remove());
 
-        // Solo aplica a las imágenes de la carpeta banners
-        if (!/(^|\/)banners\//.test(darkSrc)) return;
+      const ghost = img.cloneNode();
+      ghost.className = 'banner-ghost';
+      ghost.loading = 'eager';
+      box.style.position = 'relative';
+      Object.assign(ghost.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+      box.appendChild(ghost);
 
-        const wanted = isLight ? darkSrc.replace(/([^\/]+)$/, 'W$1') : darkSrc;
-        if (img.getAttribute('src') === wanted) return;
-
-        // Si todavía no existe la versión clara, muestra la normal
-        img.onerror = isLight ? () => { img.onerror = null; img.src = darkSrc; } : null;
-        img.src = wanted;
+      img.src = src;
+      img.decode().catch(() => {}).then(() => {
+        ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURACION, easing: 'ease', fill: 'forwards' })
+          .onfinish = () => ghost.remove();
       });
     }
 
-    // Se actualiza al cambiar de tema
+    function syncBanners() {
+      const isLight = !document.body.classList.contains('dark');
+
+      document.querySelectorAll('.card-banner img:not(.banner-ghost)').forEach(img => {
+        if (!img.dataset.darkSrc) img.dataset.darkSrc = img.getAttribute('src');
+        const darkSrc = img.dataset.darkSrc;
+        if (!/(^|\/)banners\//.test(darkSrc)) return;
+
+        const wanted = isLight ? darkSrc.replace(/([^\/]+)$/, 'W$1') : darkSrc;
+        if ((img.dataset.target || img.getAttribute('src')) === wanted) return;
+        img.dataset.target = wanted;
+
+        // Si la imagen aún no ha cargado (al entrar a la página), cambia directo
+        if (!img.complete || !img.naturalWidth) {
+          img.onerror = () => { img.onerror = null; img.src = darkSrc; };
+          img.src = wanted;
+          return;
+        }
+
+        // Carga primero la nueva y luego hace la transición
+        const loader = new Image();
+        loader.onload = () => { if (img.dataset.target === wanted) fadeTo(img, wanted); };
+        loader.onerror = () => { if (img.dataset.target === wanted) fadeTo(img, darkSrc); };
+        loader.src = wanted;
+      });
+    }
+
     new MutationObserver(syncBanners)
       .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-    // Y cuando se agregan tarjetas de mods desde Firestore
     new MutationObserver(syncBanners)
       .observe(document.querySelector('.mods-grid'), { childList: true });
 
