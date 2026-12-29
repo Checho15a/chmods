@@ -5553,6 +5553,80 @@
     syncBanners();
   })();
 </script>
+
+<!-- MODO MANTENIMIENTO -->
+<style>
+  #mant-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: none; align-items: center; justify-content: center;
+    padding: 1.5rem; text-align: center;
+    background: rgba(0,0,0,.75);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  #mant-overlay h2 { font-family: 'Syne', sans-serif; font-size: clamp(1.5rem, 5vw, 2.4rem); color: #fff; margin-bottom: 1rem; }
+  #mant-overlay p { max-width: 480px; margin: 0 auto; color: #ccc; line-height: 1.7; }
+  #mant-login { display: none; margin-top: 1.5rem; }
+</style>
+
+<div id="mant-overlay">
+  <div>
+    <h2>MODO MANTENIMIENTO ACTIVO</h2>
+    <p>Esta página está siendo modificada para una mejor experiencia visual e intuitiva, podrás ver y acceder al contenido el día de mañana</p>
+    <button type="button" class="nav-logout" id="mant-login" onclick="openAuthModal()">Acceso OP</button>
+  </div>
+</div>
+
+<script type="module">
+  import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const auth = getAuth(getApp());
+  const ref = doc(getFirestore(getApp()), 'settings', 'maintenance');
+  const overlay = document.getElementById('mant-overlay');
+  const accesoOP = new URLSearchParams(location.search).has('admin');
+  let activo = false;
+  try { activo = localStorage.getItem('chm_mant') === '1'; } catch(e) {}
+
+  // Botón en la barra del Panel OP
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'admin-btn';
+  document.querySelector('#admin-screen .wiki-nav').appendChild(btn);
+
+  function pintar() {
+    const bloquear = activo && !window._chm.isAdmin();
+    overlay.style.display = bloquear ? 'flex' : 'none';
+    document.documentElement.style.overflow = bloquear ? 'hidden' : '';
+    document.getElementById('mant-login').style.display = accesoOP ? 'inline-block' : 'none';
+    document.getElementById('auth-screen').style.zIndex = bloquear && accesoOP ? '1001' : '';
+
+    // Bloquea también el teclado sobre lo que queda detrás
+    [...document.body.children].forEach(el => {
+      if (el === overlay) return;
+      el.inert = bloquear && !(accesoOP && el.id === 'auth-screen');
+    });
+
+    btn.textContent = activo ? 'Desactivar mantenimiento' : 'Activar mantenimiento';
+    btn.style.color = activo ? 'var(--red)' : '';
+  }
+
+  btn.onclick = async () => {
+    if (!confirm(activo ? '¿Desactivar el modo mantenimiento?' : '¿Activar el modo mantenimiento para todos?')) return;
+    try { await setDoc(ref, { active: !activo }); }
+    catch(e) { alert('No se pudo cambiar. Revisa las reglas de Firestore.'); }
+  };
+
+  // Escucha los cambios en tiempo real
+  onSnapshot(ref, snap => {
+    activo = snap.exists() && snap.data().active === true;
+    try { localStorage.setItem('chm_mant', activo ? '1' : '0'); } catch(e) {}
+    pintar();
+  }, err => console.warn('mantenimiento', err));
+
+  onAuthStateChanged(auth, pintar);
+  pintar();
+</script>
   
 </body>
 </html>
