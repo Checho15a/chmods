@@ -5492,5 +5492,41 @@
 </script>
 <script data-goatcounter="https://chmods.goatcounter.com/count"
         async src="https://gc.zgo.at/count.js"></script>
+
+<!-- Banners según el tema: oscuro = nombre normal, claro = con "W" al inicio -->
+<script>
+  (function () {
+    function syncBanners() {
+      const isLight = !document.body.classList.contains('dark');
+
+      document.querySelectorAll('.card-banner img').forEach(img => {
+        // Guarda la ruta original (la del modo oscuro)
+        if (!img.dataset.darkSrc) img.dataset.darkSrc = img.getAttribute('src');
+        const darkSrc = img.dataset.darkSrc;
+
+        // Solo aplica a las imágenes de la carpeta banners
+        if (!/(^|\/)banners\//.test(darkSrc)) return;
+
+        const wanted = isLight ? darkSrc.replace(/([^\/]+)$/, 'W$1') : darkSrc;
+        if (img.getAttribute('src') === wanted) return;
+
+        // Si todavía no existe la versión clara, muestra la normal
+        img.onerror = isLight ? () => { img.onerror = null; img.src = darkSrc; } : null;
+        img.src = wanted;
+      });
+    }
+
+    // Se actualiza al cambiar de tema
+    new MutationObserver(syncBanners)
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+    // Y cuando se agregan tarjetas de mods desde Firestore
+    new MutationObserver(syncBanners)
+      .observe(document.querySelector('.mods-grid'), { childList: true });
+
+    syncBanners();
+  })();
+</script>
+  
 </body>
 </html>
