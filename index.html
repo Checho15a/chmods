@@ -2070,7 +2070,8 @@
     if (cached.length) { renderCustomModsGrid(cached, isAdmin); mostrar(); }
     else if (!document.querySelector('.mod-card--custom')) {
       // Primera visita: espera para mostrar todo junto (máximo 6 segundos)
-      grid.style.visibility = 'hidden';
+      grid.classList.add('cargando');
+      if (!grid.querySelector('.skel')) grid.insertAdjacentHTML('beforeend', '<div class="skel"><i></i><i></i><i></i><i></i></div>'.repeat(5));
       setTimeout(mostrar, 6000);
     }
 
