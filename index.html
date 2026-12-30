@@ -2049,29 +2049,35 @@
   async function loadCustomMods() {
     const myToken = ++_customModsToken;
     const isAdmin = window._chm.isAdmin();
+    const grid = document.querySelector('.mods-grid');
+    const mostrar = () => { grid.style.visibility = ''; };
 
-    // 1) Pintado instantáneo desde una copia local guardada la última vez que
-    //    cargó el sitio, para que no haya espera visible en visitas repetidas.
-    try {
-      const cached = JSON.parse(localStorage.getItem('chm_custom_mods_cache') || '[]');
-      if (cached.length) renderCustomModsGrid(cached, isAdmin);
-    } catch(e) {}
+    let cached = [];
+    try { cached = JSON.parse(localStorage.getItem('chm_custom_mods_cache') || '[]'); } catch(e) {}
 
-    // 2) Traer los datos reales desde Firestore (siempre, para tener info actualizada).
-    let mods = [];
+    if (cached.length) { renderCustomModsGrid(cached, isAdmin); mostrar(); }
+    else if (!document.querySelector('.mod-card--custom')) {
+      // Primera visita: espera para mostrar todo junto (máximo 6 segundos)
+      grid.style.visibility = 'hidden';
+      setTimeout(mostrar, 6000);
+    }
+
+    let mods;
     try {
       mods = isAdmin ? await window._chm.adminGetAllMods() : await window._chm.getPublishedMods();
-    } catch(e) { console.error('Error cargando mods personalizados', e); }
+    } catch(e) {
+      console.error('Error cargando mods personalizados', e);
+      mostrar();
+      return; // si falla, no borra las tarjetas guardadas
+    }
 
-    // Si mientras esperábamos la respuesta se disparó una llamada más nueva, descartamos esta.
     if (myToken !== _customModsToken) return;
 
     renderCustomModsGrid(mods, isAdmin);
+    mostrar();
 
-    // 3) Actualizamos la copia local (solo mods publicados) para la próxima visita.
     try {
-      const toCache = mods.filter(m => m.published);
-      localStorage.setItem('chm_custom_mods_cache', JSON.stringify(toCache));
+      localStorage.setItem('chm_custom_mods_cache', JSON.stringify(mods.filter(m => m.published)));
     } catch(e) {}
   }
 
@@ -5499,9 +5505,21 @@
 <!-- Banners según el tema: oscuro = nombre normal, claro = con "W" al inicio -->
 <script>
   (function () {
-    const DURACION = 350; // milisegundos; súbelo para una transición más lenta
+    const DURACION = 280;
+    const descargas = new Map();
 
-    // Cambia la imagen dejando encima una copia de la anterior que se desvanece
+    function precargar(src) {
+      if (!descargas.has(src)) {
+        descargas.set(src, new Promise(listo => {
+          const i = new Image();
+          i.onload = () => listo(true);
+          i.onerror = () => listo(false);
+          i.src = src;
+        }));
+      }
+      return descargas.get(src);
+    }
+
     function fadeTo(img, src) {
       if (img.getAttribute('src') === src) return;
       const box = img.parentElement;
@@ -5515,10 +5533,8 @@
       box.appendChild(ghost);
 
       img.src = src;
-      img.decode().catch(() => {}).then(() => {
-        ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURACION, easing: 'ease', fill: 'forwards' })
-          .onfinish = () => ghost.remove();
-      });
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DURACION, easing: 'ease', fill: 'forwards' })
+        .onfinish = () => ghost.remove();
     }
 
     function syncBanners() {
@@ -5529,22 +5545,23 @@
         const darkSrc = img.dataset.darkSrc;
         if (!/(^|\/)banners\//.test(darkSrc)) return;
 
-        const wanted = isLight ? darkSrc.replace(/([^\/]+)$/, 'W$1') : darkSrc;
+        const lightSrc = darkSrc.replace(/([^\/]+)$/, 'W$1');
+        precargar(darkSrc);
+        precargar(lightSrc);
+
+        const wanted = isLight ? lightSrc : darkSrc;
         if ((img.dataset.target || img.getAttribute('src')) === wanted) return;
         img.dataset.target = wanted;
 
-        // Si la imagen aún no ha cargado (al entrar a la página), cambia directo
         if (!img.complete || !img.naturalWidth) {
           img.onerror = () => { img.onerror = null; img.src = darkSrc; };
           img.src = wanted;
           return;
         }
 
-        // Carga primero la nueva y luego hace la transición
-        const loader = new Image();
-        loader.onload = () => { if (img.dataset.target === wanted) fadeTo(img, wanted); };
-        loader.onerror = () => { if (img.dataset.target === wanted) fadeTo(img, darkSrc); };
-        loader.src = wanted;
+        precargar(wanted).then(ok => {
+          if (img.dataset.target === wanted) fadeTo(img, ok ? wanted : darkSrc);
+        });
       });
     }
 
