@@ -2092,7 +2092,7 @@
             <div class="card-name">${escHtml(m.name || 'Mod sin nombre')}</div>
           </div>
         </div>`;
-    const typeLine = m.bannerUrl ? `<div class="card-type">${escHtml(m.version || '')}</div>` : '';
+    const typeLine = m.bannerUrl ? `<div class="card-name">${escHtml(m.name || '')}</div><div class="card-type">${escHtml(m.version || '')}</div>` : '';
     return `
       <div class="mod-card mod-card--custom" id="mc-${m.id}" onclick="openMod('${m.id}')">
         ${banner}
