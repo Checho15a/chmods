@@ -1003,6 +1003,18 @@
       color: var(--white); margin-bottom: 1.8rem;
     }
 
+    .mods-grid.cargando > .mod-card { display: none; }
+    .skel { background: var(--bg2); border: 2px solid var(--border2); border-radius: 11px; overflow: hidden; }
+    .skel i { display: block; position: relative; overflow: hidden; background: var(--bg3); height: 12px; margin: 0 1.5rem .8rem; border-radius: 5px; }
+    .skel i:first-child { height: auto; aspect-ratio: 3 / 1; margin: 0 0 1.4rem; border-radius: 0; }
+    .skel i:last-child { width: 55%; margin-bottom: 1.5rem; }
+    .skel i::after {
+      content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(128,128,128,.18), transparent);
+      animation: brillo 1.3s infinite;
+    }
+    @keyframes brillo { to { transform: translateX(100%); } }
+    
     .mods-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
