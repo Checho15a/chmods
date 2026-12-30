@@ -2062,7 +2062,7 @@
     const myToken = ++_customModsToken;
     const isAdmin = window._chm.isAdmin();
     const grid = document.querySelector('.mods-grid');
-    const mostrar = () => { grid.style.visibility = ''; };
+    const mostrar = () => { grid.querySelectorAll('.skel').forEach(e => e.remove()); grid.classList.remove('cargando'); };
 
     let cached = [];
     try { cached = JSON.parse(localStorage.getItem('chm_custom_mods_cache') || '[]'); } catch(e) {}
