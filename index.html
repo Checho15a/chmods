@@ -1144,6 +1144,24 @@
   })();
 </script>
 
+<!-- Pone el banner claro desde el primer momento, sin parpadeo -->
+<script>
+  new MutationObserver(() => {
+    if (document.body.classList.contains('dark')) return;
+
+    document.querySelectorAll('.card-banner img:not([data-dark-src])').forEach(img => {
+      const darkSrc = img.getAttribute('src');
+      if (!/(^|\/)banners\//.test(darkSrc)) return;
+
+      const lightSrc = darkSrc.replace(/([^\/]+)$/, 'W$1');
+      img.dataset.darkSrc = darkSrc;
+      img.dataset.target = lightSrc;
+      img.onerror = () => { img.onerror = null; img.src = darkSrc; };
+      img.src = lightSrc;
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+</script>
+  
 <!-- AUTH (ahora es un modal opcional: no bloquea la entrada a la página) -->
 <div id="auth-screen" style="display:none">
   <button class="auth-theme-btn" id="authCloseBtn" style="right:auto;left:1rem" onclick="closeAuthModal()" aria-label="Cerrar" title="Cerrar">✕</button>
