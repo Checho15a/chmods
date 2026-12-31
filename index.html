@@ -5788,6 +5788,23 @@
     limpiar();
   })();
 </script>
+
+<!-- Cuenta qué mods abren (se ve en GoatCounter) -->
+<script>
+  (function () {
+    const abrirWiki = window.openWiki;
+    window.openWiki = function (modId) {
+      abrirWiki(modId);
+      // No cuenta tus propias visitas como OP
+      if (!MOD_DATA[modId] || window._chm?.isAdmin()) return;
+      window.goatcounter?.count?.({
+        path: 'mod-' + modId,
+        title: MOD_DATA[modId].name,
+        event: true
+      });
+    };
+  })();
+</script>
   
 </body>
 </html>
