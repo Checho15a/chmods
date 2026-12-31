@@ -5705,6 +5705,89 @@
     ], { duration: 550, easing: 'ease' });
   }, true);
 </script>
+
+<!-- Ajustes visuales: etiquetas, guiones, íconos y perfil -->
+<style>
+  /* Etiquetas de tarjetas y de la wiki */
+  .card-tag, .ws-chip, .ws-chip.hi {
+    font-family: 'Nunito', sans-serif; font-size: .72rem; font-weight: 700;
+    letter-spacing: 0; text-transform: none;
+    padding: .2rem .6rem; border: 0; border-radius: 6px;
+    background: rgba(205,164,60,.13); color: #806116;
+  }
+  .dark .card-tag, .dark .ws-chip { color: #e6c467; }
+
+  /* Quita la rayita junto a "Mods disponibles" */
+  .sec-label::after { display: none; }
+
+  /* Íconos de línea, sin cuadros ni círculos alrededor */
+  .ico svg { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
+  .cb-icon, .card-icon { background: none; border: 0; color: var(--accent); }
+
+  /* Ícono de perfil visible en modo oscuro */
+  .nav-user-icon { color: var(--white); }
+</style>
+
+<script>
+  (function () {
+    const P = {
+      link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+      cafe: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1a3 3 0 0 1 0 6h-1M8 3v3M12 3v3"/>',
+      campana: '<path d="M6 9a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/>',
+      candado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+      correo: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+      usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+      alerta: '<path d="M12 3 2 21h20zM12 10v4M12 17v.5"/>',
+      info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>',
+      chat: '<path d="M4 4h16v12H9l-5 4z"/>',
+      lapiz: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
+      mas: '<path d="M12 5v14M5 12h14"/>',
+      sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+      luna: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>',
+      doc: '<path d="M14 2H6v20h12V6zM14 2v4h4M9 13h6M9 17h6"/>',
+      cubo: '<path d="M12 3 3 8v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>'
+    };
+    const MAPA = {
+      '🔗':'link','☕':'cafe','🔔':'campana','🔒':'candado','🔐':'candado','🔑':'candado',
+      '📬':'correo','👋':'usuario','⚠':'alerta','ℹ':'info','💡':'info','🍪':'info','🎯':'info',
+      '⚡':'info','💬':'chat','✏':'lapiz','➕':'mas','☀':'sol','🌙':'luna','📊':'doc',
+      '📄':'doc','📋':'doc','💾':'doc','🧩':'cubo','📦':'cubo','🛠':'lapiz','⚙':'lapiz',
+      '🔄':'link','🎬':'doc','🖼':'doc','👁':'info','🚀':'cubo','🗑':'alerta','🧭':'doc'
+    };
+    const emojis = new RegExp('(' + Object.keys(MAPA).join('|') + ')\uFE0F?', 'gu');
+    // No toca editores ni lo que escriben los usuarios
+    const OMITIR = 'script,style,textarea,input,[contenteditable],.ico,.sugg-text,.sugg-comment-text,.sugg-username,.sugg-comment-user';
+
+    function icono(emoji) {
+      const s = document.createElement('span');
+      s.className = 'ico';
+      s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        + P[MAPA[emoji.replace('\uFE0F', '')]] + '</svg><span hidden>' + emoji + '</span>';
+      return s;
+    }
+
+    function limpiar() {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const nodos = [];
+      while (walker.nextNode()) nodos.push(walker.currentNode);
+
+      nodos.forEach(n => {
+        const padre = n.parentElement;
+        if (!padre || padre.closest(OMITIR)) return;
+
+        let texto = n.nodeValue.replace(/—/g, '-');
+        if (padre.matches('.hero-tag, .sugg-header-tag, .auth-logo-top p')) texto = texto.replace(/^\s*\/\/\s*/, '');
+        if (texto !== n.nodeValue) n.nodeValue = texto;
+
+        const partes = texto.split(emojis); // las posiciones impares son emojis
+        if (partes.length > 1) n.replaceWith(...partes.map((p, i) => i % 2 ? icono(p) : p));
+      });
+    }
+
+    new MutationObserver(limpiar).observe(document.body, { childList: true, subtree: true });
+    limpiar();
+  })();
+</script>
   
 </body>
 </html>
