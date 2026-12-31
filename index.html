@@ -5678,6 +5678,33 @@
   onAuthStateChanged(auth, pintar);
   pintar();
 </script>
+
+<!-- Obliga a elegir sobre las cookies antes de interactuar -->
+<script>
+  document.addEventListener('click', e => {
+    let elegido = null;
+    try { elegido = localStorage.getItem('chm_cookie_consent'); } catch(err) { return; }
+    if (elegido) return;
+
+    // No estorba al modo mantenimiento
+    if (document.getElementById('mant-overlay')?.style.display === 'flex') return;
+
+    const banner = document.getElementById('cookie-banner');
+    if (banner.contains(e.target)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    banner.classList.add('show');
+    document.getElementById('cookie-overlay').classList.add('show');
+
+    // Resalta el aviso por un momento
+    banner.animate([
+      { scale: '1',    boxShadow: '0 0 0 0 rgba(205,164,60,0)' },
+      { scale: '1.04', boxShadow: '0 0 0 5px rgba(205,164,60,.8)' },
+      { scale: '1',    boxShadow: '0 0 0 0 rgba(205,164,60,0)' }
+    ], { duration: 550, easing: 'ease' });
+  }, true);
+</script>
   
 </body>
 </html>
