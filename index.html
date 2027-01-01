@@ -6015,6 +6015,79 @@
     }, e => console.warn('mods', e));
   });
 </script>
+
+<!-- Cambios de nombre restantes y confirmación al eliminar cuenta -->
+<script type="module">
+  import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const auth = getAuth(getApp());
+  const db = getFirestore(getApp());
+  const campo = document.getElementById('profile-username-input');
+  campo.insertAdjacentHTML('afterend', '<div id="nombre-info" style="font-size:.74rem;color:var(--dim);margin-top:.4rem"></div>');
+  const info = document.getElementById('nombre-info');
+
+  async function restantes() {
+    const l = (await getDoc(doc(db, 'nameLimits', auth.currentUser.uid))).data();
+    if (!l) return 3;
+    if (l.count < 3) return 3 - l.count;
+    return Date.now() >= l.last.toMillis() + 20 * 86400000 ? 3 : 0;
+  }
+  async function mostrar() {
+    const n = await restantes();
+    info.textContent = n ? `Cambios de nombre disponibles: ${n}` : 'No te quedan cambios de nombre por ahora.';
+  }
+
+  const abrirPerfil = window.openProfileModal;
+  window.openProfileModal = () => { abrirPerfil(); if (auth.currentUser) mostrar(); };
+
+  const guardar = window.saveProfileUsername;
+  window.saveProfileUsername = async () => {
+    const nombre = campo.value.trim();
+    const n = await restantes();
+    const cambia = nombre && nombre !== auth.currentUser.displayName;
+    if (cambia && n && !confirm(`Vas a cambiar tu nombre a "${nombre}". Después de este cambio te quedarán ${n - 1}. ¿Continuar?`)) return;
+    await guardar();
+    await mostrar();
+  };
+
+  // Eliminar cuenta: pide contraseña (o confirmar con Google)
+  document.querySelector('.delete-confirm-actions').insertAdjacentHTML('beforebegin', `
+    <div class="auth-msg" id="del-msg"></div>
+    <div class="auth-field"><input type="password" id="del-pw" placeholder="Tu contraseña" /></div>`);
+  const pw = document.getElementById('del-pw');
+  const msg = document.getElementById('del-msg');
+  const usaClave = () => auth.currentUser.providerData.some(p => p.providerId === 'password');
+
+  const abrirBorrado = window.confirmDeleteAccount;
+  window.confirmDeleteAccount = () => {
+    pw.value = '';
+    pw.style.display = usaClave() ? '' : 'none';
+    msg.className = 'auth-msg';
+    abrirBorrado();
+  };
+
+  window.doDeleteAccount = async () => {
+    const u = auth.currentUser;
+    const error = texto => { msg.textContent = texto; msg.className = 'auth-msg err'; };
+    if (usaClave() && !pw.value) return error('Escribe tu contraseña.');
+    try {
+      if (usaClave()) await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw.value));
+      else await reauthenticateWithPopup(u, new GoogleAuthProvider());
+      await deleteDoc(doc(db, 'users', u.uid));
+      await deleteUser(u);
+      closeDeleteConfirmModal();
+      closeProfileModal();
+      window._chm.setGuest(true);
+      enterApp(null, true);
+      suggToast('Tu cuenta fue eliminada.', 'ok');
+    } catch (e) {
+      error(['auth/wrong-password', 'auth/invalid-credential'].includes(e.code)
+        ? 'Contraseña incorrecta.' : 'No se pudo confirmar. Intenta de nuevo.');
+    }
+  };
+</script>
   
 </body>
 </html>
