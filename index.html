@@ -1612,6 +1612,7 @@
       // Se cierra solo tras guardar, dando medio segundo para ver la confirmación.
       setTimeout(closeProfileModal, 600);
     } catch(e) {
+      if (e.code === 'limit/name') { pShowMsg(`Ya usaste tus 3 cambios. Podrás cambiarlo el ${e.fecha}.`, 'err'); btn.disabled = false; return; }
       if (e.code === 'auth/username-short') pShowMsg('El usuario debe tener al menos 3 caracteres.', 'err');
       else if (e.code === 'auth/username-invalid') pShowMsg('Solo letras, números y guión bajo.', 'err');
       else if (e.code === 'auth/username-taken') pShowMsg('Ese nombre de usuario ya está en uso.', 'err');
