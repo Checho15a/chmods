@@ -1607,6 +1607,7 @@
     try {
       await window._chm.updateUsername(val);
       pShowMsg('✓ Usuario actualizado.', 'ok');
+      btn.disabled = false;
       document.getElementById('nav-user').innerHTML = `Hola, <b>${escHtml(val)}</b>`;
       // Se cierra solo tras guardar, dando medio segundo para ver la confirmación.
       setTimeout(closeProfileModal, 600);
