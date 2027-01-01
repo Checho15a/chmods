@@ -94,14 +94,18 @@
       async loginUser(email, pw) {
         let resolvedEmail = email;
         if (!email.includes('@')) {
-          const q    = query(collection(db, 'users'), where('usernameLower', '==', email.toLowerCase()));
-          const snap = await getDocs(q);
-          if (snap.empty) throw { code: 'auth/username-not-found' };
-          resolvedEmail = snap.docs[0].data().email;
+          const r = await fetch('https://chmods-login.chprojectsoficial.workers.dev', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accion: 'login', usuario: email, clave: pw })
+          });
+          const res = await r.json();
+          if (!r.ok) throw { code: res.error };
+          resolvedEmail = res.email;
         }
         return (await signInWithEmailAndPassword(auth, resolvedEmail, pw)).user;
       },
-
+      
       async logout() { await signOut(auth); }
     };
 
