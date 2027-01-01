@@ -121,7 +121,7 @@
         return c.user;
       },
       async login(emailOrUsername, pw) {
-        const email = await resolveEmail(emailOrUsername);
+        const email = await resolveEmail(emailOrUsername, pw);
         return (await signInWithEmailAndPassword(auth, email, pw)).user;
       },
       async logout() { await signOut(auth); },
