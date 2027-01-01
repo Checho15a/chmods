@@ -5965,6 +5965,25 @@
     if (document.getElementById('sugg-screen').classList.contains('show')) loadSuggestions();
   });
 </script>
+
+<script>
+  (function () {
+    const pintar = window.renderCustomModsGrid;
+    window.renderCustomModsGrid = function (mods, isAdmin) {
+      pintar(mods, isAdmin);
+      ['images', 'launch'].forEach(id => {
+        const card = document.getElementById('mc-' + id);
+        const m = mods.find(x => x.id === id);
+        card.style.display = m && (m.published || isAdmin) ? '' : 'none';
+        if (!m) return;
+        const nueva = document.createElement('div');
+        nueva.innerHTML = renderCustomModCard(m);
+        const html = nueva.firstElementChild.innerHTML;
+        if (card.dataset.html !== html) card.innerHTML = card.dataset.html = html;
+      });
+    };
+  })();
+</script>
   
 </body>
 </html>
