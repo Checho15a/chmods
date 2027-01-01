@@ -4480,7 +4480,7 @@
             💬 ${(s.comments||[]).length}
           </span>
           <div class="sugg-spacer"></div>
-          ${canEdit ? `<button class="sugg-action-btn" onclick="openEditModal('${s.id}','${escAttr(s.text)}','${s.category}')">Editar</button>` : ''}
+          ${canEdit ? `<button class="sugg-action-btn" onclick="openEditModal('${s.id}')">Editar</button>` : ''}
           ${isOwner ? `<button class="sugg-action-btn del" onclick="deleteSugg('${s.id}')">Borrar</button>` : ''}
         </div>
         <div class="sugg-comments">
