@@ -197,19 +197,32 @@
         if (!_user) throw new Error('No autenticado');
         if (newUsername.length < 3) throw { code: 'auth/username-short' };
         if (!/^[a-zA-Z0-9_]+$/.test(newUsername)) throw { code: 'auth/username-invalid' };
-        const currentSnap = await getDoc(doc(db, 'users', _user.uid));
-        const currentLower = currentSnap.exists() ? (currentSnap.data().usernameLower || '') : '';
-        if (newUsername.toLowerCase() !== currentLower) {
-          if (await usernameExists(newUsername)) throw { code: 'auth/username-taken' };
+        const userRef = doc(db, 'users', _user.uid);
+        const actual = (await getDoc(userRef)).data() || {};
+        if (newUsername === actual.username) return;
+
+        const limiteRef = doc(db, 'nameLimits', _user.uid);
+        const limite = (await getDoc(limiteRef)).data();
+        let usados = limite?.count || 0;
+        if (usados >= 3) {
+          const libre = limite.last.toMillis() + 20 * 86400000;
+          if (Date.now() < libre) throw { code: 'limit/name', fecha: new Date(libre).toLocaleDateString('es-CO') };
+          usados = 0;
         }
-        await updateDoc(doc(db, 'users', _user.uid), {
-          username: newUsername,
-          usernameLower: newUsername.toLowerCase()
-        });
+        if (newUsername.toLowerCase() !== actual.usernameLower && await usernameExists(newUsername))
+          throw { code: 'auth/username-taken' };
+
+        const lote = writeBatch(db);
+        lote.update(userRef, { username: newUsername, usernameLower: newUsername.toLowerCase() });
+        lote.set(limiteRef, { count: usados + 1, last: serverTimestamp() });
+        await lote.commit();
       },
       async deleteAccount() {
         if (!_user) throw new Error('No autenticado');
-        try { await deleteDoc(doc(db, 'users', _user.uid)); } catch(e) {}
+        // Comprueba antes de borrar nada, para no dejar la cuenta a medias
+        const entro = new Date(auth.currentUser.metadata.lastSignInTime).getTime();
+        if (Date.now() - entro > 4 * 60000) throw { code: 'auth/requires-recent-login' };
+        await deleteDoc(doc(db, 'users', _user.uid));
         await deleteUser(auth.currentUser);
       },
 
