@@ -4566,9 +4566,11 @@
     } catch(e) { suggToast('Error al borrar.', 'err'); }
   }
 
-  function openEditModal(id, text, cat) {
-    _editingId = id; _editCat = cat || 'mod';
-    document.getElementById('edit-sugg-text').value = text;
+  function openEditModal(id) {
+    const s = _suggAll.find(x => x.id === id);
+    if (!s) return;
+    _editingId = id; _editCat = CATS[s.category] ? s.category : 'other';
+    document.getElementById('edit-sugg-text').value = s.text;
     const catBtns = Object.entries(CATS).map(([k,v]) =>
       `<button class="sugg-cat-btn${k===_editCat?' on':''}"
         onclick="_editCat='${k}';document.querySelectorAll('#edit-cat-row .sugg-cat-btn').forEach(b=>b.classList.remove('on'));this.classList.add('on')"
