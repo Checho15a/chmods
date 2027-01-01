@@ -5966,23 +5966,54 @@
   });
 </script>
 
-<script>
-  (function () {
-    const pintar = window.renderCustomModsGrid;
-    window.renderCustomModsGrid = function (mods, isAdmin) {
-      pintar(mods, isAdmin);
-      ['images', 'launch'].forEach(id => {
-        const card = document.getElementById('mc-' + id);
-        const m = mods.find(x => x.id === id);
-        card.style.display = m && (m.published || isAdmin) ? '' : 'none';
-        if (!m) return;
-        const nueva = document.createElement('div');
-        nueva.innerHTML = renderCustomModCard(m);
-        const html = nueva.firstElementChild.innerHTML;
-        if (card.dataset.html !== html) card.innerHTML = card.dataset.html = html;
-      });
-    };
-  })();
+<!-- Tarjetas de CH Images/Launch y mods en tiempo real -->
+<script type="module">
+  import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const BANNERS = { images: 'banners/CHImagesBanner.png', launch: 'banners/CHLaunchBanner.png' };
+  const pintar = window.renderCustomModsGrid;
+
+  window.renderCustomModsGrid = (mods, isAdmin) => {
+    mods.forEach(m => { if (BANNERS[m.id] && !m.bannerUrl) m.bannerUrl = BANNERS[m.id]; });
+    pintar(mods, isAdmin);
+    Object.keys(BANNERS).forEach(id => {
+      const card = document.getElementById('mc-' + id);
+      const m = mods.find(x => x.id === id);
+      card.style.display = m && (m.published || isAdmin) ? '' : 'none';
+      if (!m) return;
+      const nueva = document.createElement('div');
+      nueva.innerHTML = renderCustomModCard(m);
+      const html = nueva.firstElementChild.innerHTML;
+      if (card.dataset.html !== html) card.innerHTML = card.dataset.html = html;
+    });
+  };
+
+  const db = getFirestore(getApp());
+  let dejarDeEscuchar;
+
+  onAuthStateChanged(getAuth(getApp()), () => {
+    dejarDeEscuchar?.();
+    const isAdmin = window._chm.isAdmin();
+    const ref = collection(db, 'customMods');
+    const consulta = isAdmin ? ref : query(ref, where('published', '==', true));
+
+    dejarDeEscuchar = onSnapshot(consulta, snap => {
+      if (snap.metadata.fromCache) return;
+      const mods = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      window.renderCustomModsGrid(mods, isAdmin);
+      localStorage.setItem('chm_custom_mods_cache', JSON.stringify(mods.filter(m => m.published)));
+      if (isAdmin) return;
+
+      const visibles = new Set(mods.map(m => m.id));
+      Object.keys(MOD_DATA).forEach(id => { if (!visibles.has(id)) delete MOD_DATA[id]; });
+      if (_wikiMod && !visibles.has(_wikiMod)) {
+        closeWiki();
+        suggToast('Este mod ya no está disponible por el momento.', 'err');
+      }
+    }, e => console.warn('mods', e));
+  });
 </script>
   
 </body>
