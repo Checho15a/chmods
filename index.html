@@ -238,18 +238,15 @@
 
       async postSuggestion(text, category) {
         if (!_user) throw new Error('No autenticado');
+        const limiteRef = doc(db, 'suggLimits', _user.uid);
+        const ultimo = (await getDoc(limiteRef)).data()?.last?.toDate();
         const today = new Date().toISOString().slice(0, 10);
-        const q = query(
-          collection(db, 'suggestions'),
-          where('uid', '==', _user.uid)
-        );
-        const snap = await getDocs(q);
-        const alreadyToday = snap.docs.some(d => d.data().dateStr === today);
-        if (alreadyToday) throw { code: 'limit/daily' };
-        const username = _user.displayName || _user.email.split('@')[0];
-        return await addDoc(collection(db, 'suggestions'), {
+        if (ultimo && ultimo.toISOString().slice(0, 10) === today) throw { code: 'limit/daily' };
+
+        const lote = writeBatch(db);
+        lote.set(doc(collection(db, 'suggestions')), {
           uid: _user.uid,
-          username,
+          username: _user.displayName || _user.email.split('@')[0],
           text: text.trim(),
           category,
           dateStr: today,
@@ -259,6 +256,8 @@
           editCount: 0,
           comments: []
         });
+        lote.set(limiteRef, { last: serverTimestamp() });
+        await lote.commit();
       },
 
       async editSuggestion(id, newText, newCategory) {
