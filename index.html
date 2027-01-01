@@ -4967,7 +4967,7 @@
       Object.keys(DESCARGA_DEFAULT).forEach(k => {
         merged[k] = (saved[k] !== undefined && saved[k] !== '') ? saved[k] : DESCARGA_DEFAULT[k];
       });
-      _editorState.descarga = merged;
+      _editorState.descarga = { ...saved, ...merged };
     }
     if (!_editorState.sectionLabels) _editorState.sectionLabels = { ...DEFAULT_SECTION_LABELS };
     else _editorState.sectionLabels = { ...DEFAULT_SECTION_LABELS, ..._editorState.sectionLabels };
