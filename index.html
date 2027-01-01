@@ -4439,7 +4439,7 @@
       const liked   = (s.likedBy || []).includes(uid);
       const isOwner = s.uid === uid;
       const canEdit = isOwner && (s.editCount || 0) < 1;
-      const catLabel = CATS[s.category] || s.category || '';
+      const catLabel = CATS[s.category] || '💬 Otro';
       const editedTag = s.editedAt ? `<div class="sugg-edited">✏️ Editado</div>` : '';
 
       const comments = (s.comments || []).map((c, i) => `
