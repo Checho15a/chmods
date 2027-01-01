@@ -4474,7 +4474,7 @@
         ${editedTag}
         <div class="sugg-actions">
           <button class="sugg-like-btn${liked?' liked':''}" onclick="toggleLike('${s.id}')">
-            ♥ <span id="lc-${s.id}">${s.likes || 0}</span>
+            ♥ <span id="lc-${s.id}">${Number(s.likes) || 0}</span>
           </button>
           <span class="sugg-filter-label" style="font-size:.6rem;color:var(--dim2)">
             💬 ${(s.comments||[]).length}
