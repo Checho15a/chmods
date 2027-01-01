@@ -76,24 +76,26 @@
       } catch(e) { console.warn('consentLog', e); }
     }
 
-    async function usernameExists(username) {
-      const q = query(
-        collection(db, "users"),
-        where("usernameLower", "==", username.toLowerCase())
-      );
-      const snap = await getDocs(q);
-      return !snap.empty;
+    const LOGIN_URL = 'https://chmods-login.chprojectsoficial.workers.dev';
+
+    async function servidor(datos) {
+      const r = await fetch(LOGIN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+      });
+      const res = await r.json();
+      if (!r.ok) throw { code: res.error };
+      return res;
     }
 
-    async function resolveEmail(input) {
+    async function usernameExists(username) {
+      return (await servidor({ accion: 'existe', usuario: username })).existe;
+    }
+
+    async function resolveEmail(input, clave) {
       if (input.includes('@')) return input;
-      const q = query(
-        collection(db, "users"),
-        where("usernameLower", "==", input.toLowerCase())
-      );
-      const snap = await getDocs(q);
-      if (snap.empty) throw { code: 'auth/username-not-found' };
-      return snap.docs[0].data().email;
+      return (await servidor({ accion: 'login', usuario: input, clave })).email;
     }
 
     window._chm = {
