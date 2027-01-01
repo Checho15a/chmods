@@ -131,9 +131,12 @@
       isVerified: () => _user?.emailVerified ?? false,
 
       async resetPassword(emailOrUsername) {
-        const email = await resolveEmail(emailOrUsername);
-        await sendPasswordResetEmail(auth, email);
-        return email;
+        if (emailOrUsername.includes('@')) {
+          await sendPasswordResetEmail(auth, emailOrUsername);
+          return emailOrUsername;
+        }
+        await servidor({ accion: 'recuperar', usuario: emailOrUsername });
+        return 'la dirección de esa cuenta (si existe)';
       },
 
       async loginWithGoogle() {
