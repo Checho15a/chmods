@@ -5805,6 +5805,101 @@
     };
   })();
 </script>
+
+<!-- Ventana de privacidad, visitas por mod y campana -->
+<style>
+  .nav-bell, .theme-toggle { color: var(--white); }
+
+  #priv-win, #visitas-box {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg2); border: 1px solid var(--accent); border-radius: 14px;
+    box-shadow: 0 14px 44px rgba(0,0,0,.35);
+  }
+  #priv-win { position: absolute; left: 0; right: 0; bottom: calc(100% + 10px); }
+  .win-head { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--border); font-weight: 700; color: var(--white); }
+  .win-head button { background: none; border: 0; color: var(--dim); font-size: 1.1rem; cursor: pointer; }
+  #priv-win iframe { flex: 1; width: 100%; border: 0; }
+
+  #visitas-fondo { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,.55); }
+  #visitas-box { width: 100%; max-width: 420px; max-height: 80vh; }
+  #visitas-lista { overflow-y: auto; padding: .5rem 1rem 1rem; }
+  .visita { display: flex; justify-content: space-between; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+  .visita b { color: var(--accent); }
+</style>
+
+<script>
+  // Política de privacidad encima del aviso de cookies
+  (function () {
+    const banner = document.getElementById('cookie-banner');
+    const ajustar = () => {
+      const win = document.getElementById('priv-win');
+      if (win) win.style.height = Math.max(160, banner.getBoundingClientRect().top - 20) + 'px';
+    };
+
+    banner.addEventListener('click', e => {
+      if (e.target.closest('.cb-accept, .cb-reject, #priv-x')) {
+        document.getElementById('priv-win')?.remove();
+        return;
+      }
+      if (!e.target.closest('a[href="privacidad.html"]')) return;
+      e.preventDefault();
+      if (document.getElementById('priv-win')) return;
+
+      banner.insertAdjacentHTML('beforeend', `
+        <div id="priv-win">
+          <div class="win-head">Política de Privacidad <button type="button" id="priv-x" aria-label="Cerrar">✕</button></div>
+          <iframe src="privacidad.html" title="Política de Privacidad"></iframe>
+        </div>`);
+      const frame = document.querySelector('#priv-win iframe');
+      frame.onload = () => {
+        // Oculta la barra y el pie dentro de la ventanita
+        frame.contentDocument.head.insertAdjacentHTML('beforeend',
+          '<style>nav, footer { display: none !important; } main { padding: 1.2rem !important; }</style>');
+      };
+      ajustar();
+    });
+    window.addEventListener('resize', ajustar);
+  })();
+
+  // Visitas por mod en el Panel OP
+  (function () {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'admin-btn';
+    btn.textContent = 'Ver visitas';
+    document.querySelector('#admin-screen .wiki-nav').appendChild(btn);
+
+    btn.onclick = async () => {
+      if (!window._chm.isAdmin() || document.getElementById('visitas-fondo')) return;
+      document.body.insertAdjacentHTML('beforeend', `
+        <div id="visitas-fondo">
+          <div id="visitas-box">
+            <div class="win-head">Visitas por mod <button type="button" aria-label="Cerrar">✕</button></div>
+            <div id="visitas-lista">Cargando...</div>
+          </div>
+        </div>`);
+      const fondo = document.getElementById('visitas-fondo');
+      const lista = document.getElementById('visitas-lista');
+      fondo.querySelector('button').onclick = () => fondo.remove();
+
+      try {
+        const mods = await window._chm.adminGetAllMods();
+        const datos = await Promise.all(mods.map(async m => {
+          const r = await fetch('https://chmods.goatcounter.com/counter/' + encodeURIComponent('mod-' + m.id) + '.json');
+          if (r.status === 404) return { nombre: m.name, total: '0' }; // sin visitas todavía
+          if (!r.ok) throw new Error(r.status);
+          return { nombre: m.name, total: (await r.json()).count };
+        }));
+        const numero = t => Number(String(t).replace(/\D/g, ''));
+        datos.sort((a, b) => numero(b.total) - numero(a.total));
+        lista.innerHTML = datos.map(d => `<div class="visita"><span>${escHtml(d.nombre)}</span><b>${escHtml(d.total)}</b></div>`).join('')
+          + '<p style="font-size:.75rem;color:var(--dim);margin-top:.8rem">Las cifras pueden tardar unas horas en actualizarse. <a href="https://chmods.goatcounter.com" target="_blank" rel="noopener" style="color:var(--accent)">Ver el panel completo</a></p>';
+      } catch (e) {
+        lista.textContent = 'No se pudieron leer las visitas. Revisa que activaste la opción en GoatCounter.';
+      }
+    };
+  })();
+</script>
   
 </body>
 </html>
