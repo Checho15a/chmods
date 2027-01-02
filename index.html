@@ -6094,6 +6094,44 @@
     }
   };
 </script>
+
+<!-- Teclado en las tarjetas y candado de línea -->
+<style>
+  .mod-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .ws-download-title::before {
+    content: ''; width: 1.05em; height: 1.05em; background: var(--accent);
+    -webkit-mask: var(--candado) center / contain no-repeat;
+    mask: var(--candado) center / contain no-repeat;
+    --candado: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+  }
+</style>
+<script>
+  (function () {
+    const grid = document.querySelector('.mods-grid');
+    const preparar = () => grid.querySelectorAll('.mod-card').forEach(c => { c.tabIndex = 0; c.setAttribute('role', 'button'); });
+    new MutationObserver(preparar).observe(grid, { childList: true });
+    preparar();
+
+    document.addEventListener('keydown', e => {
+      const actual = document.activeElement;
+      const enTarjeta = actual.classList.contains('mod-card');
+      if (e.key === 'Enter' && enTarjeta && e.target === actual) { actual.click(); return; }
+
+      const paso = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!paso || (!enTarjeta && actual !== document.body)) return;
+      // No actúa si hay una pantalla abierta encima
+      if (document.querySelector('#wiki-screen.show, #sugg-screen.show, #admin-screen.show, #profile-modal.show')) return;
+
+      const tarjetas = [...grid.querySelectorAll('.mod-card')].filter(c => c.offsetParent);
+      if (!tarjetas.length) return;
+      e.preventDefault();
+      const i = tarjetas.indexOf(actual);
+      const destino = i < 0 ? 0 : (i + paso + tarjetas.length) % tarjetas.length;
+      tarjetas[destino].focus();
+      tarjetas[destino].scrollIntoView({ block: 'nearest' });
+    });
+  })();
+</script>
   
 </body>
 </html>
