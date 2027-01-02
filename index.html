@@ -6058,6 +6058,159 @@
     });
   })();
 </script>
+
+<!-- Mantenimiento programado y avisos -->
+<style>
+  #mant-overlay, #mant-panel { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,.8); backdrop-filter: blur(18px); }
+  #mant-overlay { text-align: center; color: #ccc; line-height: 1.7; }
+  #mant-overlay h2 { font-family: 'Syne', sans-serif; color: #fff; margin-bottom: 1rem; }
+  #mant-panel { z-index: 90; }
+  #mant-panel > div { width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; background: var(--bg2); border: 1px solid var(--accent); border-radius: 14px; padding: 1.4rem; display: grid; gap: .6rem; }
+  #mant-panel input, #mant-panel textarea { width: 100%; padding: .5rem; font: inherit; background: var(--bg3); color: var(--white); border: 1px solid var(--border2); border-radius: 8px; color-scheme: light dark; }
+</style>
+<div id="mant-overlay"><div>
+  <h2>MODO MANTENIMIENTO ACTIVO</h2>
+  <p id="mant-msg"></p><p id="mant-fin"></p>
+  <button type="button" class="nav-logout" id="mant-login" onclick="openAuthModal()">Acceso OP</button>
+</div></div>
+<div id="mant-panel"><div>
+  <b>Mantenimiento y novedades</b>
+  <label>Mensaje en pantalla<textarea id="mp-msg" rows="2"></textarea></label>
+  <label>Inicio<input type="datetime-local" id="mp-ini"></label>
+  <label>Fin<input type="datetime-local" id="mp-fin"></label>
+  <label>Qué cambió (se envía al terminar)<textarea id="mp-nota" rows="3"></textarea></label>
+  <button class="admin-btn" id="mp-programar">Programar</button>
+  <button class="admin-btn" id="mp-ahora">Activar ahora</button>
+  <button class="admin-btn" id="mp-parar">Desactivar o cancelar</button>
+  <button class="admin-btn" id="mp-novedad">Solo enviar novedad</button>
+  <button class="admin-btn" id="mp-cerrar">Cerrar</button>
+</div></div>
+<script type="module">
+  import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import { getFirestore, doc, setDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const db = getFirestore(getApp());
+  const ref = doc(db, 'settings', 'maintenance');
+  const $ = id => document.getElementById(id);
+  const poner = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  const fecha = ms => new Date(ms).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const accesoOP = new URLSearchParams(location.search).has('admin');
+  let estado = JSON.parse(localStorage.getItem('chm_mant2') || '{}'), avisos = [];
+  const leidas = new Set(JSON.parse(localStorage.getItem('chm_leidas') || '[]'));
+  const visibles = () => avisos.filter(a => a.desde <= Date.now());
+
+  function pintar() {
+    const ahora = Date.now();
+    const activo = estado.active || (estado.start <= ahora && ahora < estado.end);
+    const bloquear = !!activo && !window._chm.isAdmin();
+    $('mant-overlay').style.display = bloquear ? 'flex' : 'none';
+    document.documentElement.style.overflow = bloquear ? 'hidden' : '';
+    $('mant-login').style.display = accesoOP ? 'inline-block' : 'none';
+    $('auth-screen').style.zIndex = bloquear && accesoOP ? '1001' : '';
+    [...document.body.children].forEach(el => {
+      if (el.id !== 'mant-overlay') el.inert = bloquear && !(accesoOP && el.id === 'auth-screen');
+    });
+    poner($('mant-msg'), estado.message || 'Estamos haciendo mejoras en la página. Volvemos pronto.');
+    poner($('mant-fin'), estado.end > ahora ? 'Volvemos el ' + fecha(estado.end) : '');
+    $('nav-bell-dot').style.display = visibles().some(a => !leidas.has(a.id)) || _notifCache.some(n => !n.read) ? 'block' : 'none';
+  }
+
+  function leer(ids) {
+    ids.forEach(i => leidas.add(i));
+    localStorage.setItem('chm_leidas', JSON.stringify([...leidas]));
+    renderNotifPanel(); pintar();
+  }
+
+  // Campana para todos, con los avisos arriba de las notificaciones personales
+  const campana = window.refreshNotifBell, lista = window.renderNotifPanel, todas = window.markAllNotifsRead;
+  window.refreshNotifBell = async () => { await campana(); $('nav-bell-btn').style.display = 'flex'; pintar(); };
+  window.renderNotifPanel = () => {
+    lista();
+    const items = visibles();
+    if (!items.length) return;
+    if (!_notifCache.length) $('notif-list').innerHTML = '';
+    $('notif-list').insertAdjacentHTML('afterbegin', items.map(a => {
+      const min = Math.ceil((a.inicio - Date.now()) / 60000);
+      const falta = min > 0 ? `<br><b>Comienza en ${Math.floor(min / 60)} h ${min % 60} min</b>` : '';
+      return `<div class="notif-item${leidas.has(a.id) ? '' : ' unread'}" data-aviso="${a.id}"><span><strong>${escHtml(a.title)}</strong><br>${escHtml(a.text)}${falta}</span></div>`;
+    }).join(''));
+  };
+  window.markAllNotifsRead = async () => { await todas(); leer(visibles().map(a => a.id)); };
+  $('notif-list').addEventListener('click', e => {
+    const item = e.target.closest('[data-aviso]');
+    if (item) { e.stopPropagation(); leer([item.dataset.aviso]); }
+  });
+
+  onSnapshot(ref, s => {
+    const d = s.data() || {};
+    estado = { ...d, start: d.start?.toMillis(), end: d.end?.toMillis() };
+    localStorage.setItem('chm_mant2', JSON.stringify(estado));
+    pintar();
+  });
+  onSnapshot(query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(20)), s => {
+    avisos = s.docs.map(d => { const a = d.data(); return { ...a, id: d.id, desde: a.from.toMillis(), inicio: a.start?.toMillis() }; });
+    const nuevo = visibles().find(a => !leidas.has(a.id));
+    if (nuevo && localStorage.getItem('chm_avisado') !== nuevo.id) {
+      localStorage.setItem('chm_avisado', nuevo.id);
+      suggToast(nuevo.title + ': revisa la campana', 'ok');
+    }
+    pintar();
+  });
+
+  // Panel OP
+  const aviso = (id, title, text, from, start = null) =>
+    setDoc(doc(db, 'announcements', id), { title, text, from, start, createdAt: Timestamp.now() });
+
+  async function parar() {
+    const id = estado.id;
+    if (!id) return setDoc(ref, { active: false });
+    const pendiente = !estado.active && estado.start > Date.now();
+    const terminado = !estado.active && estado.end <= Date.now();
+    const nota = avisos.find(a => a.id === id + '_nota');
+    if (pendiente) {
+      await deleteDoc(doc(db, 'announcements', id + '_aviso'));
+      await deleteDoc(doc(db, 'announcements', id + '_nota'));
+    } else if (nota && !terminado) {
+      await aviso(nota.id, nota.title, nota.text, Timestamp.now());
+    }
+    await setDoc(ref, { active: false });
+  }
+
+  async function guardar(manual) {
+    const ini = new Date($('mp-ini').value), fin = new Date($('mp-fin').value);
+    if (!manual && !(fin > ini && fin > new Date())) throw new Error('Revisa las fechas de inicio y fin.');
+    await parar();
+    const id = 'm' + Date.now(), nota = $('mp-nota').value.trim();
+    const start = manual ? null : Timestamp.fromDate(ini), end = manual ? null : Timestamp.fromDate(fin);
+    if (nota) await aviso(id + '_nota', 'Novedades', nota, end || Timestamp.fromDate(new Date(2999, 0)));
+    if (!manual) await aviso(id + '_aviso', 'Mantenimiento programado', `Desde ${fecha(ini)} hasta ${fecha(fin)}.`, Timestamp.now(), start);
+    await setDoc(ref, { id, active: manual, start, end, message: $('mp-msg').value.trim() });
+  }
+
+  const accion = (boton, fn) => $(boton).onclick = async () => {
+    if (!confirm('¿Confirmas: ' + $(boton).textContent + '?')) return;
+    try { await fn(); alert('Listo'); } catch (e) { alert(e.message); }
+  };
+  accion('mp-programar', () => guardar(false));
+  accion('mp-ahora', () => guardar(true));
+  accion('mp-parar', parar);
+  accion('mp-novedad', async () => {
+    const t = $('mp-nota').value.trim();
+    if (!t) throw new Error('Escribe la novedad.');
+    await aviso('n' + Date.now(), 'Novedades', t, Timestamp.now());
+  });
+  $('mp-cerrar').onclick = () => $('mant-panel').style.display = 'none';
+
+  const abrir = document.createElement('button');
+  abrir.className = 'admin-btn';
+  abrir.textContent = 'Mantenimiento';
+  abrir.onclick = () => $('mant-panel').style.display = 'flex';
+  document.querySelector('#admin-screen .wiki-nav').appendChild(abrir);
+
+  onAuthStateChanged(getAuth(getApp()), pintar);
+  setInterval(pintar, 1000);
+</script>
   
 </body>
 </html>
